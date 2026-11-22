@@ -1,0 +1,201 @@
+import torch, subprocess
+
+if not torch.cuda.is_available():
+    raise SystemExit("❌ GPU yok! Çalışma zamanı > Çalışma zamanı türünü değiştir > T4 GPU seçin ve oturumu yeniden başlatın.")
+
+print("✅ GPU:", torch.cuda.get_device_name(0))
+print(subprocess.run(["nvidia-smi", "--query-gpu=memory.total,memory.used", "--format=csv"],
+                     capture_output=True, text=True).stdout)
+
+!pip install -q -U ultralytics
+import ultralytics
+ultralytics.checks()
+import os, shutil, random, hashlib
+from pathlib import Path
+from google.colab import drive
+
+drive.mount('/content/drive')
+
+# ---- AYARLAR (gerekirse değiştir) ----
+ZIP_PATH    = '/content/drive/MyDrive/Turkish Food Dataset.zip'
+RAW_DIR     = '/content/raw'
+DATASET_DIR = '/content/dataset'
+DRIVE_OUT   = '/content/drive/MyDrive/yemek_tanima_proje'
+MODEL_NAME  = 'yolov8s-cls.pt'                             # 'yolov8m-cls.pt' / 'yolo11s-cls.pt' deneyebilirsin
+SEED        = 42
+# --------------------------------------
+
+assert os.path.exists(ZIP_PATH), f"❌ Zip bulunamadı: {ZIP_PATH}"
+os.makedirs(DRIVE_OUT, exist_ok=True)
+random.seed(SEED)
+import zipfile, shutil, os
+
+LOCAL_ZIP = '/content/turkish_food.zip'
+
+assert os.path.exists(ZIP_PATH), f"❌ Zip bulunamadı: {ZIP_PATH}"
+shutil.copy2(ZIP_PATH, LOCAL_ZIP)
+print("📦 Kopyalandı, boyut: %.1f MB" % (os.path.getsize(LOCAL_ZIP) / 1e6))
+
+shutil.rmtree(RAW_DIR, ignore_errors=True)
+os.makedirs(RAW_DIR)
+
+with zipfile.ZipFile(LOCAL_ZIP) as z:
+    bad_member = z.testzip()
+    if bad_member:
+        raise RuntimeError(f"❌ Zip bozuk, ilk bozuk dosya: {bad_member}. Drive'a yeniden yükle.")
+    members = [m for m in z.namelist() if not m.startswith('__MACOSX') and not m.endswith('.DS_Store')]
+    z.extractall(RAW_DIR, members=members)
+
+n_files = sum(len(f) for _, _, f in os.walk(RAW_DIR))
+print(f"✅ {n_files} dosya açıldı")
+assert n_files > 0, "❌ Zip boş görünüyor"
+
+# Yapıya hızlı bakış
+for root, dirs, files_ in os.walk(RAW_DIR):
+    depth = root[len(RAW_DIR):].count(os.sep)
+    if depth <= 2:
+        print("  " * depth + os.path.basename(root) + "/", f"({len(files_)} dosya, {len(dirs)} klasör)")
+from PIL import Image
+
+IMG_EXT = ('.jpg', '.jpeg', '.png', '.bmp', '.webp')
+
+def find_class_root(base):
+    """İçinde en çok 'görsel içeren alt klasör' barındıran dizini kök kabul eder."""
+    best, best_n = None, 0
+    for dirpath, dirnames, _ in os.walk(base):
+        dirnames[:] = [d for d in dirnames if not d.startswith('.') and d != '__MACOSX']
+        n = 0
+        for d in dirnames:
+            try:
+                if any(f.lower().endswith(IMG_EXT) for f in os.listdir(os.path.join(dirpath, d))):
+                    n += 1
+            except NotADirectoryError:
+                pass
+        if n > best_n:
+            best, best_n = dirpath, n
+    return best, best_n
+
+ROOT, n_cls = find_class_root(RAW_DIR)
+print(f"📂 Kök klasör: {ROOT}\n🏷️  Sınıf sayısı: {n_cls}")
+if n_cls != 102:
+    print(f"⚠️ Beklenen 102 sınıf, bulunan {n_cls}. İç içe klasör ya da boş klasör olabilir, kontrol et.")
+
+# ---- Bozuk / çok küçük / tekrar eden görselleri ayıkla ----
+BAD_DIR = '/content/bad_images'
+os.makedirs(BAD_DIR, exist_ok=True)
+bad, dup = [], []
+seen_hash = {}
+
+for cls in sorted(os.listdir(ROOT)):
+    cdir = os.path.join(ROOT, cls)
+    if not os.path.isdir(cdir):
+        continue
+    for fn in os.listdir(cdir):
+        p = os.path.join(cdir, fn)
+        if not fn.lower().endswith(IMG_EXT):    
+            bad.append((p, 'görsel değil')); continue
+        try:
+            with Image.open(p) as im:
+                im.verify()                        
+            with Image.open(p) as im:
+                im.load()                          
+                if min(im.size) < 32:
+                    bad.append((p, 'çok küçük')); continue
+        except Exception as e:
+            bad.append((p, f'bozuk: {e}')); continue
+
+        h = hashlib.md5(open(p, 'rb').read()).hexdigest()
+        if h in seen_hash:                         # birebir aynı dosya -> train/test sızıntısını önler
+            dup.append((p, seen_hash[h]))
+        else:
+            seen_hash[h] = p
+
+for p, reason in bad:
+    shutil.move(p, os.path.join(BAD_DIR, f"{Path(p).parent.name}__{Path(p).name}"))
+for p, _ in dup:
+    os.remove(p)
+
+print(f"🧹 Bozuk/geçersiz: {len(bad)} | Birebir tekrar: {len(dup)} (kaldırıldı)")
+for p, r in bad[:10]: print("  -", p, "→", r)
+SPLIT = (0.8, 0.1, 0.1)
+
+shutil.rmtree(DATASET_DIR, ignore_errors=True)
+stats = {}
+
+for cls in sorted(os.listdir(ROOT)):
+    cdir = os.path.join(ROOT, cls)
+    if not os.path.isdir(cdir):
+        continue
+    files_ = sorted(f for f in os.listdir(cdir) if f.lower().endswith(IMG_EXT))
+    random.shuffle(files_)
+    n = len(files_)
+    if n < 3:
+        print(f"⚠️ '{cls}' sınıfında sadece {n} görsel var, atlanıyor.")
+        continue
+    n_val  = max(1, int(n * SPLIT[1]))
+    n_test = max(1, int(n * SPLIT[2]))
+    parts = {
+        'val':   files_[:n_val],
+        'test':  files_[n_val:n_val + n_test],
+        'train': files_[n_val + n_test:],
+    }
+    for part, lst in parts.items():
+        out = os.path.join(DATASET_DIR, part, cls)
+        os.makedirs(out, exist_ok=True)
+        for f in lst:
+            shutil.copy2(os.path.join(cdir, f), os.path.join(out, f))
+    stats[cls] = n
+
+counts = sorted(stats.items(), key=lambda x: x[1])
+print(f"✅ {len(stats)} sınıf bölündü | Toplam görsel: {sum(stats.values())}")
+print("En az görselli 5 sınıf:", counts[:5])
+print("En çok görselli 5 sınıf:", counts[-5:])
+from ultralytics import YOLO
+
+model = YOLO(MODEL_NAME)
+
+results = model.train(
+    data=DATASET_DIR,       
+    epochs=60,
+    imgsz=224,             
+    batch=64,               
+    patience=15,           
+    device=0,
+    workers=2,              
+    optimizer='AdamW',
+    lr0=0.001,
+    cos_lr=True,
+    dropout=0.2,
+    seed=SEED,
+    project=DRIVE_OUT,
+    name='yemek_cls',
+    plots=True,
+)
+
+save_dir = Path(model.trainer.save_dir)
+best_pt  = save_dir / 'weights' / 'best.pt'
+print("📁 Eğitim klasörü:", save_dir)
+print("🏆 best.pt:", best_pt, "| var mı:", best_pt.exists())
+best_model = YOLO(str(best_pt))
+metrics = best_model.val(data=DATASET_DIR, split='test', imgsz=224)
+print(f"🎯 Test Top-1: {metrics.top1:.4f} | Top-5: {metrics.top5:.4f}")
+
+from IPython.display import Image as IPImage, display
+for name in ['confusion_matrix_normalized.png', 'results.png']:
+    p = save_dir / name
+    if p.exists():
+        display(IPImage(str(p), width=900))
+from google.colab import files
+
+final_pt = Path(DRIVE_OUT) / 'best.pt'
+shutil.copy2(best_pt, final_pt)
+
+# Sınıf isimlerini de sakla (inference ve kalori tablosu için lazım)
+import json
+class_names = best_model.names   # {0: 'adana-kebap', ...}
+with open(Path(DRIVE_OUT) / 'class_names.json', 'w', encoding='utf-8') as f:
+    json.dump(class_names, f, ensure_ascii=False, indent=2)
+
+print("✅ Drive'a kaydedildi:", final_pt)
+files.download(str(final_pt))                                
+files.download(str(Path(DRIVE_OUT) / 'class_names.json'))
