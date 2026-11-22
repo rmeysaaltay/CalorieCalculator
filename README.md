@@ -36,20 +36,9 @@ Görüntü sınıflandırma aşamasında **YOLOv8m-cls** mimarisi kullanılmış
 
 ### Eğitim Grafikleri & Karmaşıklık Matrisi (Confusion Matrix)
 
-
 <p align="center">
   <img width="1120" height="723" alt="image" src="https://github.com/user-attachments/assets/967ba1a1-7ece-4895-8202-18c015244015" />
 
   <img width="696" height="697" alt="image" src="https://github.com/user-attachments/assets/5461f8a0-03a8-4a93-8f14-5a628c26ea36" />
 
 </p>
-
----
-
-## 📂 Proje Yapısı
-```text
-CalorieCalculator/
-├── database/                  # Yerel yemek kalori ve makro besin veri tabanı dosyaları
-├── yolov8m-turkisfood-cls/    # YOLOv8m-cls eğitim betikleri ve model ağırlıkları
-├── assets/                    # Eğitim sonuç grafikleri ve arayüz ekran görüntüleri
-└── README.md                  # Proje dokümantasyonu
