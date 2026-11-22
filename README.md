@@ -35,11 +35,13 @@ Görüntü sınıflandırma aşamasında **YOLOv8m-cls** mimarisi kullanılmış
 | **Top-5 Doğruluk (Accuracy)** | **~%97.9**[cite: 5] |
 
 ### Eğitim Grafikleri & Karmaşıklık Matrisi (Confusion Matrix)
-*(Not: Görselleri repoya yükledikten sonra aşağıdaki dosya yollarını kendi klasör yapına göre güncelleyebilirsin.)*
+
 
 <p align="center">
-  <img src="assets/results.png" width="48%" alt="Eğitim ve Doğrulama Grafikleri" />
-  <img src="assets/confusion_matrix_normalized.png" width="48%" alt="Normalize Edilmiş Confusion Matrix" />
+  <img width="1120" height="723" alt="image" src="https://github.com/user-attachments/assets/967ba1a1-7ece-4895-8202-18c015244015" />
+
+  <img width="696" height="697" alt="image" src="https://github.com/user-attachments/assets/5461f8a0-03a8-4a93-8f14-5a628c26ea36" />
+
 </p>
 
 ---
