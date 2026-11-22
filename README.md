@@ -3,7 +3,6 @@
 <p>
   <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/YOLOv8m--cls-00FFFF?style=for-the-badge&logo=yolo&logoColor=black" />
-  <img src="https://img.shields.io/badge/Gradio-F97316?style=for-the-badge&logo=gradio&logoColor=white" />
   <img src="https://img.shields.io/badge/SQL-4479A1?style=for-the-badge&logo=postgresql&logoColor=white" />
 </p>
 
@@ -20,7 +19,7 @@ Günümüzde sağlıklı yaşam bilincinin artması, bireylerin günlük besin t
 * **Yerel Mutfak Odaklı Görüntü Tanıma:** Türk mutfağına ait sulu yemekler, hamur işleri, tatlılar, meyveler ve içecekleri kapsayan geniş sınıf desteği (*Adana kebap, kuru fasulye/bamya/bezelye yemekleri, içli köfte, mantı, yaprak sarma vb.*).
 * **Pratik Porsiyon Ölçeklendirme:** Gramaj tahmini zorunluluğunu ortadan kaldıran; *porsiyon, kase, kaşık, adet* gibi günlük kullanıma uygun birimlerle dinamik hesaplama.
 * **Yapılandırılmış Yerel Besin Veri Tabanı:** Sınıflandırılan yemeği doğrudan doğrulanmış kalori ve makro besin değerleriyle eşleştiren yerel veri tabanı mimarisi.
-* **Etkileşimli Web Arayüzü:** Gradio tabanlı kullanıcı dostu arayüz ile fotoğraf yükleme, porsiyon seçme ve anlık besin tablosu görüntüleme.
+* **Etkileşimli Web Arayüzü:** Kullanıcı dostu arayüz ile fotoğraf yükleme, porsiyon seçme ve anlık besin tablosu görüntüleme.
 
 ---
 
