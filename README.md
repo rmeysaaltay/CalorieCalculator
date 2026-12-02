@@ -62,12 +62,3 @@ Görüntü sınıflandırma aşamasında **YOLOv8s-cls** mimarisi kullanılmış
   <br/>
   <img width="650" alt="Karmaşıklık Matrisi" src="https://github.com/user-attachments/assets/5461f8a0-03a8-4a93-8f14-5a628c26ea36" />
 </p>
-
----
-
-## 🚀 Kurulum ve Çalıştırma
-
-1. **Depoyu klonlayın:**
-   ```bash
-   git clone [https://github.com/rmeysaaltay/CalorieCalculator.git](https://github.com/rmeysaaltay/CalorieCalculator.git)
-   cd CalorieCalculator
